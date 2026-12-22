@@ -1,4 +1,7 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 
 const handle = vi.fn();
 const on = vi.fn();
@@ -16,9 +19,31 @@ const mockUpdater: Record<string, unknown> = {
 vi.mock("electron-updater", () => ({ autoUpdater: mockUpdater }));
 
 describe("initAutoUpdater", () => {
+  const originalResourcesPath = process.resourcesPath;
+  let resources: string;
+  const setResourcesPath = (value: string | undefined) =>
+    Object.defineProperty(process, "resourcesPath", { value, configurable: true, writable: true });
+
   beforeEach(() => {
     handle.mockClear();
     on.mockClear();
+    resources = mkdtempSync(join(tmpdir(), "openreel-updater-"));
+    writeFileSync(join(resources, "app-update.yml"), "provider: generic\n");
+    setResourcesPath(resources);
+  });
+
+  afterEach(() => {
+    setResourcesPath(originalResourcesPath);
+    rmSync(resources, { recursive: true, force: true });
+  });
+
+  it("does nothing in a build packaged without an update feed", async () => {
+    rmSync(join(resources, "app-update.yml"));
+    const { initAutoUpdater } = await import("./updater");
+    initAutoUpdater();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(handle).not.toHaveBeenCalled();
+    expect(on).not.toHaveBeenCalled();
   });
 
   it("wires electron-updater exactly once however many windows are shown", async () => {

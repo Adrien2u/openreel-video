@@ -34,7 +34,7 @@ Initialize-Ansi
 
 $script:Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $script:Exe = Join-Path $script:Root 'apps\desktop\release\win-unpacked\OpenReel Dev.exe'
-$script:Official = Join-Path $env:LOCALAPPDATA 'Programs\@openreeldesktop\OpenReel.exe'
+$script:Official = Join-Path $env:LOCALAPPDATA 'Programs\OpenReel\OpenReel.exe'
 $script:Endpoint = Join-Path $HOME '.openreel\mcp-endpoint.json'
 $script:OutLog = Join-Path $env:TEMP 'openreel-dev.out.log'
 $script:ErrLog = Join-Path $env:TEMP 'openreel-dev.err.log'
