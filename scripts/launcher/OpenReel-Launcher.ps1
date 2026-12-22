@@ -82,7 +82,14 @@ function Get-Mcp {
     if ($hello.result.serverInfo.name -ne 'openreel') {
         return [pscustomobject]@{ State = 'other'; Port = $cfg.port; Who = "$($hello.result.serverInfo.name)" }
     }
-    $names = @((& $call 2 'tools/list' @{}).result.tools | ForEach-Object { $_.name })
+    # Not Invoke-RestMethod: 2.0's schemas hold both 'midpoint' and 'midPoint',
+    # and PowerShell 5.1's JSON parser ignores case and rejects them as duplicates.
+    $raw = (Invoke-WebRequest -UseBasicParsing -Method Post -Uri $cfg.url -TimeoutSec 15 -ContentType 'application/json' `
+        -Headers $headers -Body '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}').Content
+    Add-Type -AssemblyName System.Web.Extensions
+    $json = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+    $json.MaxJsonLength = [int]::MaxValue
+    $names = @($json.DeserializeObject($raw)['result']['tools'] | ForEach-Object { $_['name'] })
     $project = ''
     try {
         $text = "$((& $call 3 'tools/call' @{ name = 'get_editor_state'; arguments = @{} }).result.content[0].text)"
@@ -99,7 +106,7 @@ function Get-Git {
     Push-Location $script:Root
     try {
         $branch = "$(git branch --show-current)".Trim()
-        $base = "$(git describe --tags --abbrev=0 "$script:PatchBranch^" 2>$null)".Trim()
+        $base = "$(git describe --tags --abbrev=0 "$script:DevBranch" 2>$null)".Trim()
         if ($LASTEXITCODE -ne 0) { $base = '' }
         $ahead = ''
         if ($base) {
